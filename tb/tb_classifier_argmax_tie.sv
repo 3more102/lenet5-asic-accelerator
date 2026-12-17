@@ -109,7 +109,31 @@ module tb_classifier_argmax_tie;
         if (class_val !== 4'd0) begin
             $fatal(1, "Tie-break mismatch: got class %0d, expected lowest index 0", class_val);
         end
-        $display("PASS tb_classifier_argmax_tie: tied max score resolved to lowest index");
+        // Change the winner to class 1 and launch a second inference.
+        load_bias_addr = 2'd1;
+        load_bias_data = 32'sd20;
+        load_bias_we = 1'b1;
+        @(negedge clk);
+        load_bias_we = 1'b0;
+        start = 1'b1;
+        @(negedge clk);
+        start = 1'b0;
+
+        // Launch the third inference on the first available start edge.
+        // The result from inference two must not be advertised as valid
+        // once this new operation has been accepted.
+        wait (done === 1'b1);
+        @(negedge clk);
+        start = 1'b1;
+        @(negedge clk);
+        start = 1'b0;
+        if (busy !== 1'b1 || valid !== 1'b0)
+            $fatal(1, "Stale valid on immediate restart: busy=%b valid=%b", busy, valid);
+        wait (valid === 1'b1);
+        @(negedge clk);
+        if (class_val !== 4'd1)
+            $fatal(1, "Expected class 1 after immediate restart, got %0d", class_val);
+        $display("PASS tb_classifier_argmax_tie: tie-break and immediate restart");
         $finish;
     end
 
