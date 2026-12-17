@@ -115,7 +115,9 @@ module classifier_argmax #(
 
             if (dense_done) begin
                 class_o <= best_index_q;
-                valid_o <= 1'b1;
+                // An idle-cycle restart can coincide with dense_done.
+                // Publish no stale valid for the newly accepted operation.
+                valid_o <= !start_i;
             end
         end
     end
