@@ -33,6 +33,30 @@ class GoldenModelTests(unittest.TestCase):
         self.assertEqual(int(requantize(-50000, shift=0)), -128)
         self.assertEqual(int(requantize(-10, shift=0, relu=True)), 0)
 
+    def test_requantize_full_int64_range_with_exact_oracle(self) -> None:
+        limits = np.iinfo(np.int64)
+        rng = np.random.default_rng(983)
+        values = [
+            limits.min, limits.min + 1, limits.max - 1, limits.max,
+            -193, -192, -191, -1, 0, 1, 191, 192, 193,
+            *rng.integers(limits.min, limits.max, size=512, endpoint=True),
+        ]
+        for shift in range(32):
+            for relu in (False, True):
+                with self.subTest(shift=shift, relu=relu):
+                    expected = []
+                    for raw in values:
+                        value = int(raw)
+                        magnitude = abs(value)
+                        if shift:
+                            magnitude = (magnitude + (1 << (shift - 1))) >> shift
+                        result = -magnitude if value < 0 else magnitude
+                        expected.append(max(0 if relu else -128, min(127, result)))
+                    np.testing.assert_array_equal(
+                        requantize(np.array(values, dtype=np.int64), shift, relu),
+                        np.asarray(expected, dtype=np.int8),
+                    )
+
     def test_hand_calculated_convolution(self) -> None:
         x = np.arange(25, dtype=np.int8).reshape(1, 5, 5) - 12
         w = np.ones((1, 1, 5, 5), dtype=np.int8)

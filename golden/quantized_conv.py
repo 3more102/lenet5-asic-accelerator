@@ -21,10 +21,14 @@ def requantize(
 
     x = np.asarray(values, dtype=np.int64)
     if shift:
-        offset = np.int64(1 << (shift - 1))
-        magnitude = np.abs(x)
-        rounded_magnitude = (magnitude + offset) >> shift
-        x = np.where(x < 0, -rounded_magnitude, rounded_magnitude)
+        half = np.int64(1 << (shift - 1))
+        # Split into a floor quotient and nonnegative remainder. This
+        # avoids abs(INT64_MIN) and overflow when a rounding offset is added
+        # to a magnitude near INT64_MAX. On a tie, increment the floor only
+        # for nonnegative inputs; negative ties already round away from zero.
+        remainder = x & np.int64((1 << shift) - 1)
+        increment = (remainder > half) | ((remainder == half) & (x >= 0))
+        x = (x >> shift) + increment
 
     if relu:
         x = np.maximum(x, 0)
