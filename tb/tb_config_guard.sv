@@ -126,15 +126,16 @@ module tb_config_guard;
     logic       den_start, den_busy, den_done, den_cfg_err;
     logic [7:0] den_in_len, den_out_len;
     logic       den_act_we, den_wgt_we, den_bias_we;
-    logic [6:0]  den_act_addr;
-    logic [13:0] den_wgt_addr;
-    logic [6:0]  den_bias_addr;
+    logic [1:0]  den_act_addr;
+    logic [1:0]  den_wgt_addr;
+    logic        den_bias_addr;
     logic signed [7:0] den_act_data, den_wgt_data;
     logic signed [31:0] den_bias_data;
 
     dense_engine #(
         .MAX_IN_LEN (DENSE_MAX_IN_LEN),
-        .MAX_OUT_LEN(DENSE_MAX_OUT_LEN)
+        .MAX_OUT_LEN(DENSE_MAX_OUT_LEN),
+        .ACT_DEPTH(3), .WGT_DEPTH(4), .BIAS_DEPTH(2)
     ) u_dense (
         .clk_i(clk), .rst_ni(rst_n),
         .start_i(den_start),
@@ -321,9 +322,9 @@ module tb_config_guard;
             end
             pool_act_we = 1'b0;
 
-            den_act_we = 1'b1; den_act_addr = 7'd0; den_act_data = 8'sd1;
-            den_wgt_we = 1'b1; den_wgt_addr = 14'd0; den_wgt_data = 8'sd1;
-            den_bias_we = 1'b1; den_bias_addr = 7'd0; den_bias_data = 32'sd0;
+            den_act_we = 1'b1; den_act_addr = 2'd0; den_act_data = 8'sd1;
+            den_wgt_we = 1'b1; den_wgt_addr = 2'd0; den_wgt_data = 8'sd1;
+            den_bias_we = 1'b1; den_bias_addr = 1'b0; den_bias_data = 32'sd0;
             @(negedge clk);
             den_act_we = 1'b0; den_wgt_we = 1'b0; den_bias_we = 1'b0;
 
@@ -406,6 +407,12 @@ module tb_config_guard;
         end
         $display("PASS tb_config_guard: all %0d reject conditions flagged and inert",
                  rejects_checked);
+
+        // The logical dimensions can fit while a custom physical bank does not.
+        dense_reject(8'd4, 8'd1, "dense activation bank too small");
+        dense_reject(8'd3, 8'd2, "dense weight bank too small");
+        dense_reject(8'd1, 8'd3, "dense bias bank too small");
+        $display("PASS tb_config_guard: three custom dense bank limits flagged and inert");
 
         // ---- recovery: a legal config after a rejected one --------------
         // config_error_o is cleared at the top of the accept branch, so an

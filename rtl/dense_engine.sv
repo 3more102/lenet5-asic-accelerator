@@ -156,7 +156,10 @@ module dense_engine #(
                 out_valid_o    <= 1'b0;
 
                 if ((cfg_in_len_i == 0) || (cfg_in_len_i > MAX_IN_LEN)
-                    || (cfg_out_len_i == 0) || (cfg_out_len_i > MAX_OUT_LEN)) begin
+                    || (cfg_out_len_i == 0) || (cfg_out_len_i > MAX_OUT_LEN)
+                    || (integer'(cfg_in_len_i) > ACT_DEPTH)
+                    || (integer'(cfg_out_len_i) > BIAS_DEPTH)
+                    || ((integer'(cfg_in_len_i) * integer'(cfg_out_len_i)) > WGT_DEPTH)) begin
                     config_error_o <= 1'b1;
                     busy_o         <= 1'b0;
                 end else begin
