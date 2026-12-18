@@ -4,9 +4,9 @@
 module tb_classifier_argmax;
     localparam integer DATA_WIDTH = 8;
     localparam integer ACC_WIDTH  = 32;
-    localparam integer ACT_DEPTH  = `TV_CLS_ACT_COUNT;
-    localparam integer WGT_DEPTH  = `TV_CLS_WGT_COUNT;
-    localparam integer BIAS_DEPTH = `TV_CLS_BIAS_COUNT;
+    localparam integer ACT_DEPTH  = 2 * `TV_CLS_ACT_COUNT;
+    localparam integer WGT_DEPTH  = 2 * `TV_CLS_WGT_COUNT;
+    localparam integer BIAS_DEPTH = 2 * `TV_CLS_BIAS_COUNT;
     localparam integer ACT_AW  = (ACT_DEPTH  <= 1) ? 1 : $clog2(ACT_DEPTH);
     localparam integer WGT_AW  = (WGT_DEPTH  <= 1) ? 1 : $clog2(WGT_DEPTH);
     localparam integer BIAS_AW = (BIAS_DEPTH <= 1) ? 1 : $clog2(BIAS_DEPTH);
@@ -63,6 +63,16 @@ module tb_classifier_argmax;
         .class_o(class_val),
         .valid_o(valid)
     );
+
+    initial begin
+        if ($size(dut.u_dense_engine.act_mem) != ACT_DEPTH ||
+            $size(dut.u_dense_engine.wgt_mem) != WGT_DEPTH ||
+            $size(dut.u_dense_engine.bias_mem) != BIAS_DEPTH ||
+            $bits(dut.u_dense_engine.load_act_addr_i) != ACT_AW ||
+            $bits(dut.u_dense_engine.load_wgt_addr_i) != WGT_AW ||
+            $bits(dut.u_dense_engine.load_bias_addr_i) != BIAS_AW)
+            $fatal(1, "classifier did not forward dense storage geometry");
+    end
 
     always #5 clk = ~clk;
 
