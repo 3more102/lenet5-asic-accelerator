@@ -56,7 +56,13 @@ module classifier_argmax #(
         .ACC_WIDTH  (ACC_WIDTH),
         .LANES      (LANES),
         .MAX_IN_LEN (MAX_IN_LEN),
-        .MAX_OUT_LEN(NUM_CLASSES)
+        .MAX_OUT_LEN(NUM_CLASSES),
+        .ACT_DEPTH(ACT_DEPTH),
+        .WGT_DEPTH(WGT_DEPTH),
+        .BIAS_DEPTH(BIAS_DEPTH),
+        .ACT_ADDR_WIDTH(ACT_ADDR_WIDTH),
+        .WGT_ADDR_WIDTH(WGT_ADDR_WIDTH),
+        .BIAS_ADDR_WIDTH(BIAS_ADDR_WIDTH)
     ) u_dense_engine (
         .clk_i         (clk_i),
         .rst_ni        (rst_ni),
