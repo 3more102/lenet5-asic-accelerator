@@ -30,7 +30,7 @@
 | S2/S4 average-pool streaming | NumPy `avg_pool2x2_int8` | `tb_avg_pool2x2_stream.sv` |
 | Output classifier (dense+argmax) | NumPy `argmax_classifier` | `tb_classifier_argmax.sv` + `tb_classifier_argmax_tie.sv` |
 | Full C1->S2->C3->S4->C5->F6->classifier pipeline | `golden/deploy.py:deploy_forward_int8` | `tb_lenet5_top.sv` |
-| Config validation reject path (22 conditions) | RTL guard conditions, enumerated | `tb_config_guard.sv` |
+| Config validation reject path (23 conditions) | RTL guard conditions, enumerated | `tb_config_guard.sv` |
 | Re-runnability: back-to-back inference, no reset | `deploy_forward_int8` (same image twice) | `tb_lenet5_top.sv` |
 | Control-FSM state and transition coverage | declared legal edge set | `tb/fsm_cov.sv` in `tb_lenet5_top.sv` |
 | Stall invariance under pseudorandom backpressure | the engine's own unstalled run | `tb_robustness.sv` |
@@ -441,7 +441,7 @@ about stimulus.
   the arithmetic right"; neither substitutes for the other;
 - extreme *legal* dimension configurations beyond the largest and smallest, and
   reconfiguration between shapes on the same engine instance
-  (`tb_config_guard.sv` covers the invalid configs -- all 22 reject conditions
+  (`tb_config_guard.sv` covers the invalid configs -- all 23 reject conditions
   across the four engines that implement config validation, each proven inert
   and clearing on the next legal config -- `tb_extremes.sv` covers both ends of
   the legal range, and `tb_layer_shapes.sv` now drives `conv2d_engine` and
@@ -517,7 +517,7 @@ A passing run must show:
 - `dense_engine` (F6 configuration) outputs matching `dense_int8`;
 - `classifier_argmax` predicted class matching `argmax_classifier`, and the
   tie-break case resolving to the lowest index;
-- all 22 config-validation reject conditions flagged and inert, and all four
+- all 23 config-validation reject conditions flagged and inert, and all four
   engines accepting a legal config afterwards;
 - all three streaming engines reproducing their unstalled output beat for beat
   under pseudorandom backpressure and after a mid-stream reset, with the

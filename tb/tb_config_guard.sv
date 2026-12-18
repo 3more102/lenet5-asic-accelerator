@@ -13,12 +13,12 @@
 // comparisons could have been inverted, dropped, or wired to the wrong config
 // port and every test in the suite would still have passed.
 //
-// This testbench drives all 22 reject conditions:
+// This testbench drives all 23 reject conditions:
 //
 //   conv2d_engine       8   in_w<5, in_h<5, in_w>MAX, in_h>MAX,
 //                           in_ch==0, in_ch>MAX, out_ch==0, out_ch>MAX
-//   avg_pool2x2_stream  8   in_w==0, in_h==0, in_w odd, in_h odd,
-//                           in_w>MAX, in_h>MAX, in_ch==0, in_ch>MAX
+//   avg_pool2x2_stream  9   in_w==0, in_h==0, in_w odd, in_h odd,
+//                           in_w>MAX, in_h>MAX, in_ch==0, in_ch>MAX, ACT_DEPTH
 //   dense_engine        4   in_len==0, in_len>MAX, out_len==0, out_len>MAX
 //   classifier_argmax   2   in_len==0, in_len>MAX
 //
@@ -120,6 +120,25 @@ module tb_config_guard;
         .load_act_data_i(pool_act_data),
         .out_valid_o(), .out_ready_i(1'b1), .out_data_o(),
         .out_channel_o(), .out_y_o(), .out_x_o()
+    );
+
+    // Smaller physical memory with the same per-axis limits. It shares
+    // the activation preload but has its own start and completion signals.
+    logic small_pool_start = 1'b0;
+    logic small_pool_busy, small_pool_done, small_pool_err, small_pool_valid;
+    logic [7:0] small_pool_channels = 8'd2;
+
+    avg_pool2x2_stream #(
+        .MAX_IN_W(POOL_MAX_IN_W), .MAX_IN_H(POOL_MAX_IN_H),
+        .MAX_IN_CH(POOL_MAX_IN_CH), .ACT_DEPTH(4)
+    ) u_small_pool (
+        .clk_i(clk), .rst_ni(rst_n),
+        .start_i(small_pool_start), .cfg_in_w_i(8'd2), .cfg_in_h_i(8'd2),
+        .cfg_in_ch_i(small_pool_channels),
+        .busy_o(small_pool_busy), .done_o(small_pool_done), .config_error_o(small_pool_err),
+        .load_act_we_i(pool_act_we), .load_act_addr_i(pool_act_addr[1:0]),
+        .load_act_data_i(pool_act_data), .out_valid_o(small_pool_valid), .out_ready_i(1'b1),
+        .out_data_o(), .out_channel_o(), .out_y_o(), .out_x_o()
     );
 
     // --------------------------------------------------------------- dense
@@ -401,8 +420,23 @@ module tb_config_guard;
         cls_reject(8'd0, "classifier in_len == 0");
         cls_reject(8'(CLS_MAX_IN_LEN + 1), "classifier in_len > MAX_IN_LEN");
 
-        if (rejects_checked != 22) begin
-            $fatal(1, "expected 22 reject conditions, exercised %0d", rejects_checked);
+        // 2*2*2 samples satisfy every per-axis limit but exceed the four
+        // entries in u_small_pool. The rejection must not emit any beat.
+        @(negedge clk);
+        small_pool_start = 1'b1;
+        @(negedge clk);
+        small_pool_start = 1'b0;
+        repeat (6) begin
+            check_reject("pool input volume > ACT_DEPTH", small_pool_err,
+                         small_pool_busy, small_pool_done | small_pool_valid);
+            // check_reject counts conditions, not repeated observations.
+            rejects_checked = rejects_checked - 1;
+            @(negedge clk);
+        end
+        rejects_checked = rejects_checked + 1;
+
+        if (rejects_checked != 23) begin
+            $fatal(1, "expected 23 reject conditions, exercised %0d", rejects_checked);
         end
         $display("PASS tb_config_guard: all %0d reject conditions flagged and inert",
                  rejects_checked);
@@ -469,6 +503,15 @@ module tb_config_guard;
         end
         wait (cls_done === 1'b1);
         accepts_checked = accepts_checked + 1;
+
+        @(negedge clk);
+        small_pool_channels = 8'd1;
+        small_pool_start = 1'b1;
+        @(negedge clk);
+        small_pool_start = 1'b0;
+        if (small_pool_err !== 1'b0 || small_pool_busy !== 1'b1)
+            $fatal(1, "avg_pool2x2_stream refused an exact-fit activation buffer");
+        wait (small_pool_done === 1'b1);
 
         if (accepts_checked != 4) begin
             $fatal(1, "expected 4 recovery runs, completed %0d", accepts_checked);
