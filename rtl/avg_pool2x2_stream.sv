@@ -18,6 +18,7 @@ module avg_pool2x2_stream #(
     input  logic                         rst_ni,
 
     // Runtime layer configuration. Output size is (in_h/2) x (in_w/2).
+    // The input volume must also fit the physical ACT_DEPTH.
     input  logic                         start_i,
     input  logic [7:0]                   cfg_in_w_i,
     input  logic [7:0]                   cfg_in_h_i,
@@ -40,6 +41,18 @@ module avg_pool2x2_stream #(
     output logic [7:0]                   out_x_o
 );
     logic signed [DATA_WIDTH-1:0] act_mem [0:ACT_DEPTH-1];
+
+    // Three 8-bit dimensions need up to 24 unsigned bits. No runtime
+    // product is needed when RAM already covers the maximum legal shape.
+    logic volume_exceeds_depth;
+    generate
+        if (ACT_DEPTH < MAX_IN_W * MAX_IN_H * MAX_IN_CH) begin : gen_volume_check
+            assign volume_exceeds_depth =
+                (24'(cfg_in_w_i) * 24'(cfg_in_h_i) * 24'(cfg_in_ch_i)) > ACT_DEPTH;
+        end else begin : gen_full_depth
+            assign volume_exceeds_depth = 1'b0;
+        end
+    endgenerate
 
     logic [7:0] cfg_in_w_q;
     logic [7:0] cfg_in_h_q;
@@ -116,7 +129,8 @@ module avg_pool2x2_stream #(
                 if ((cfg_in_w_i == 0) || (cfg_in_h_i == 0)
                     || (cfg_in_w_i[0] != 1'b0) || (cfg_in_h_i[0] != 1'b0)
                     || (cfg_in_w_i > MAX_IN_W) || (cfg_in_h_i > MAX_IN_H)
-                    || (cfg_in_ch_i == 0) || (cfg_in_ch_i > MAX_IN_CH)) begin
+                    || (cfg_in_ch_i == 0) || (cfg_in_ch_i > MAX_IN_CH)
+                    || volume_exceeds_depth) begin
                     config_error_o <= 1'b1;
                     busy_o         <= 1'b0;
                 end else begin

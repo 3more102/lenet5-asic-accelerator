@@ -120,7 +120,7 @@ identical number of cycles, so inference time cannot depend on image data.
 | `tb_dense_engine` | 5 F6 outputs vs the oracle |
 | `tb_classifier_argmax` | predicted class vs the oracle |
 | `tb_classifier_argmax_tie` | tied max score resolves to the lowest index |
-| `tb_config_guard` | all 22 config-validation reject conditions across the four engines, each proven inert, plus recovery on a legal config |
+| `tb_config_guard` | all 23 config-validation reject conditions across the four engines, each proven inert, plus recovery on a legal config |
 | `tb_robustness` | the three streaming engines reproduce their unstalled output beat for beat under pseudorandom backpressure and after a mid-stream reset; a continuous protocol checker catches withdrawn `valid` and payload movement while stalled |
 | `tb_extremes` | -128 and +127 at every operand position, at the largest layer the engines accept (400 MACs) and the smallest legal one; a second pass with weights cancelling to zero at shift 0 resolves a single wrong product; `dense_engine`'s raw `out_acc_o` checked against the golden model |
 | `tb_layer_shapes` | `conv2d_engine` and `dense_engine` driven standalone through the real network's own five shapes — C1 1x32x32→6x28x28, C3 6x14x14→16x10x10 with the live 60-connection sparse table, C5 16x5x5→120x1x1, F6 120→84, classifier 84→10 — each engine reconfigured between shapes on one instance with no reset, every beat checked against `deploy_forward_int8` rather than only the final class |
