@@ -20,11 +20,16 @@ def module_rows(path: Path) -> list[tuple[str, int, int]]:
     with path.open(encoding="utf-8") as handle:
         design = json.load(handle)
 
+    modules = design.get("modules") if isinstance(design, dict) else None
+    if not isinstance(modules, dict) or not modules:
+        raise ValueError("expected at least one Yosys module")
     rows = []
-    for name, module in design.get("modules", {}).items():
-        rows.append(
-            (name, len(module.get("cells", {})), len(module.get("netnames", {})))
-        )
+    for name, module in modules.items():
+        if not isinstance(module, dict) or any(
+            not isinstance(module.get(key), dict) for key in ("cells", "netnames")
+        ):
+            raise ValueError(f"module {name!r} is missing cell or net dictionaries")
+        rows.append((name, len(module["cells"]), len(module["netnames"])))
     return sorted(rows)
 
 
@@ -44,7 +49,14 @@ def main(argv: list[str]) -> int:
             missing += 1
             print(f"| `{path.name}` | _not generated_ | - | - |")
             continue
-        for name, cells, nets in module_rows(path):
+        try:
+            rows = module_rows(path)
+        except (OSError, ValueError) as error:
+            missing += 1
+            print(f"{path}: {error}", file=sys.stderr)
+            print(f"| `{path.name}` | _invalid netlist_ | - | - |")
+            continue
+        for name, cells, nets in rows:
             print(f"| `{path.name}` | `{name}` | {cells} | {nets} |")
 
     return 1 if missing else 0
